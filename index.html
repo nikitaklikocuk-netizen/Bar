@@ -148,7 +148,7 @@
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-import { getFirestore, collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc, addDoc, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+import { getFirestore, collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc, addDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCzllpbFdtcWHhItKFw_sFXEBgIkPS9CO8",
@@ -161,8 +161,7 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
-// ВИКОРИСТОВУЄМО ЗВИЧАЙНИЙ getFirestore, ЯК У РОБОЧОМУ КОДІ
-const db = getFirestore(app);
+const db = getFirestore(app); // ВИКОРИСТОВУЄМО ЗВИЧАЙНИЙ
 
 const PLACE_NAMES = { bar: '🍸 Бар', wh1: '🏪 Склад 1', wh2: '🏬 Склад 2' };
 const ALL_PLACES = ['bar', 'wh1', 'wh2'];
@@ -199,8 +198,10 @@ function connect() {
     render();
   });
 
-  onSnapshot(query(collection(db, 'history'), orderBy('timestamp', 'desc'), limit(100)), (snap) => {
+  // БЕЗ orderBy! Просто беремо всі і сортуємо в пам'яті
+  onSnapshot(collection(db, 'history'), (snap) => {
     history = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    history.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)); // Сортуємо тут
     render();
   });
 }
@@ -258,7 +259,7 @@ function renderHistory(list) {
     list.innerHTML = '<div class="empty">Історія порожня.<br>Тут з\'являться всі операції 📋</div>';
     return;
   }
-  list.innerHTML = history.map(h => {
+  list.innerHTML = history.slice(0, 100).map(h => {
     let cls = 'minus', sign = '';
     if (h.type === 'sell') { cls = 'minus'; sign = '−'; }
     else if (h.type === 'add') { cls = 'plus'; sign = '+'; }
@@ -461,5 +462,4 @@ window.doMove = async function() {
   upd[from] = sFrom;
   upd[to] = sTo;
   upd.updatedAt = now();
-  upd.updatedBy = userName;
-  await updateDoc(doc(db, 'items', it.id), upd)
+  upd.updatedBy = userNa
