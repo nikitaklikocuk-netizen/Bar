@@ -10,7 +10,6 @@
   h1 { font-size: 20px; margin-bottom: 4px; color: #333; }
   .top-info { font-size: 12px; color: #888; margin-bottom: 12px; }
   .top-info .online { color: #16a34a; font-weight: bold; }
-  .top-info .offline { color: #dc2626; font-weight: bold; }
 
   .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
   .tabs button { flex: 1; padding: 12px 4px; border: 2px solid #ddd; background: white; border-radius: 10px; font-size: 13px; font-weight: bold; color: #555; }
@@ -49,29 +48,18 @@
   select { width: 100%; padding: 14px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; background: white; }
   .place-info { background: #f5f3ff; padding: 10px; border-radius: 8px; margin-bottom: 10px; font-size: 13px; color: #6d28d9; }
 
-  .hist-item { background: white; padding: 12px; border-radius: 10px; margin-bottom: 8px; font-size: 14px; }
-  .hist-head { display: flex; justify-content: space-between; margin-bottom: 4px; }
-  .hist-name { font-weight: bold; }
-  .hist-change { font-weight: bold; }
-  .hist-change.minus { color: #dc2626; }
-  .hist-change.plus { color: #16a34a; }
-  .hist-change.move { color: #d97706; }
-  .hist-time { font-size: 11px; color: #999; }
-  .hist-detail { font-size: 13px; color: #666; margin-top: 4px; }
-
   .loading { text-align: center; padding: 40px; color: #6d28d9; font-size: 16px; }
 </style>
 </head>
 <body>
 
 <h1>🍸 Бар</h1>
-<div class="top-info" id="topInfo">Підключення до сервера...</div>
+<div class="top-info" id="topInfo">Підключення...</div>
 
 <div class="tabs">
   <button id="tabBar" class="active" onclick="switchPlace('bar')">🍸 Бар</button>
   <button id="tabWh1" onclick="switchPlace('wh1')">🏪 Склад 1</button>
   <button id="tabWh2" onclick="switchPlace('wh2')">🏬 Склад 2</button>
-  <button id="tabHist" onclick="switchPlace('hist')" style="flex:0.6">📋</button>
 </div>
 
 <div class="total-bar" id="totalBar"></div>
@@ -80,27 +68,26 @@
 
 <dialog id="addDlg">
   <h2>Нова позиція</h2>
-  <input id="f_name" placeholder="Назва (Горілка, Чай, Шоколадка...)">
+  <input id="f_name" placeholder="Назва (Горілка, Чай...)">
   <select id="f_type" onchange="toggleFields()">
     <option value="drink">🥃 Напій (мл)</option>
     <option value="snack">🍫 Снек (штуки)</option>
-    <option value="tea">🍵 Чай/сипучe (грами)</option>
+    <option value="tea">🍵 Чай (грами)</option>
   </select>
   <div id="drinkFields">
     <div class="row">
       <input id="f_full" type="number" placeholder="Повних пляшок" value="0">
-      <input id="f_vol" type="number" placeholder="Об'єм пляшки (мл)" value="500">
+      <input id="f_vol" type="number" placeholder="Об'єм (мл)" value="500">
     </div>
     <input id="f_open" type="number" placeholder="Відкрита (мл)" value="0">
   </div>
   <div id="snackFields" style="display:none">
-    <input id="f_qty" type="number" placeholder="Скільки штук" value="0">
-    <input id="f_pack" type="number" placeholder="Скільки в упаковці" value="1">
+    <input id="f_qty" type="number" placeholder="Штук" value="0">
   </div>
   <div id="teaFields" style="display:none">
     <div class="row">
-      <input id="f_packs" type="number" placeholder="Кількість упаковок" value="0">
-      <input id="f_pack_weight" type="number" placeholder="Вага упаковки (г)" value="100">
+      <input id="f_packs" type="number" placeholder="Упаковок" value="0">
+      <input id="f_pack_weight" type="number" placeholder="Вага (г)" value="100">
     </div>
     <input id="f_tea_open" type="number" placeholder="Відкрита (г)" value="0">
   </div>
@@ -123,13 +110,11 @@
 <dialog id="moveDlg">
   <h2 id="moveTitle">Перемістити</h2>
   <div class="place-info" id="moveInfo"></div>
-  <label style="font-size:13px;color:#666;font-weight:bold;display:block;margin-bottom:6px">Куди?</label>
   <select id="move_to">
     <option value="bar">🍸 Бар</option>
     <option value="wh1">🏪 Склад 1</option>
     <option value="wh2">🏬 Склад 2</option>
   </select>
-  <label style="font-size:13px;color:#666;font-weight:bold;display:block;margin:8px 0 6px">Скільки?</label>
   <input id="move_qty" type="number" value="1">
   <div class="actions">
     <button class="cancel" onclick="moveDlg.close()">Скасувати</button>
@@ -139,8 +124,7 @@
 
 <dialog id="nameDlg">
   <h2>👤 Хто ти?</h2>
-  <div class="place-info">Введи своє ім'я — воно буде в історії операцій</div>
-  <input id="userName" placeholder="Наприклад: Олег">
+  <input id="userName" placeholder="Твоє ім'я">
   <div class="actions">
     <button class="ok" onclick="saveName()" style="flex:1">Продовжити</button>
   </div>
@@ -148,7 +132,7 @@
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-import { getFirestore, collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc, addDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+import { getFirestore, collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCzllpbFdtcWHhItKFw_sFXEBgIkPS9CO8",
@@ -157,30 +141,21 @@ const firebaseConfig = {
   storageBucket: "bar-stock-e5153.firebasestorage.app",
   messagingSenderId: "768556407211",
   appId: "1:768556407211:web:59a3c12f9c9b5037b09aee",
-  measurementId: "G-ZGFDCF6KE9"
 };
 
 const app = initializeApp(firebaseConfig);
-const db = getFirestore(app); // ВИКОРИСТОВУЄМО ЗВИЧАЙНИЙ
+const db = getFirestore(app);
 
 const PLACE_NAMES = { bar: '🍸 Бар', wh1: '🏪 Склад 1', wh2: '🏬 Склад 2' };
 const ALL_PLACES = ['bar', 'wh1', 'wh2'];
 
 let items = [];
-let history = [];
 let currentPlace = 'bar';
 let sellId = null, moveData = null;
 let userName = localStorage.getItem('bar_user_name') || '';
 
 function now() {
-  return new Date().toLocaleString('uk-UA', {
-    day: '2-digit', month: '2-digit', year: 'numeric',
-    hour: '2-digit', minute: '2-digit'
-  });
-}
-
-function fmtDate(d) {
-  return new Date(d).toLocaleDateString('uk-UA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  return new Date().toLocaleString('uk-UA', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
 window.saveName = function() {
@@ -192,110 +167,54 @@ window.saveName = function() {
   render();
 };
 
-function connect() {
-  onSnapshot(collection(db, 'items'), (snap) => {
-    items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    render();
-  });
-
-  // БЕЗ orderBy! Просто беремо всі і сортуємо в пам'яті
-  onSnapshot(collection(db, 'history'), (snap) => {
-    history = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    history.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)); // Сортуємо тут
-    render();
-  });
-}
+// СЛУХАЄМО ТІЛЬКИ ТОВАРИ
+onSnapshot(collection(db, 'items'), (snap) => {
+  items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  document.getElementById('topInfo').innerHTML = `<span class="online">🟢 Онлайн</span> · 👤 ${userName}`;
+  render();
+});
 
 function render() {
-  document.getElementById('topInfo').innerHTML =
-    `<span class="online">🟢 Онлайн</span> · 👤 ${userName || '?'} · 📅 ${fmtDate(Date.now())}`;
-
   const totalItems = items.length;
   const barCount = items.filter(it => it.bar).length;
   const wh1Count = items.filter(it => it.wh1).length;
   const wh2Count = items.filter(it => it.wh2).length;
-  document.getElementById('totalBar').innerHTML =
-    `<b>${totalItems}</b> позицій всього<br>
-     <div class="line">🍸 Бар: <b>${barCount}</b> · 🏪 Склад 1: <b>${wh1Count}</b> · 🏬 Склад 2: <b>${wh2Count}</b></div>`;
+  document.getElementById('totalBar').innerHTML = `<b>${totalItems}</b> позицій<br><div class="line">🍸 Бар: <b>${barCount}</b> · 🏪 Склад 1: <b>${wh1Count}</b> · 🏬 Склад 2: <b>${wh2Count}</b></div>`;
 
   const list = document.getElementById('list');
-
-  if (currentPlace === 'hist') {
-    renderHistory(list);
-    return;
-  }
-
   const visible = items.filter(it => it[currentPlace]);
+  
   if (visible.length === 0) {
     list.innerHTML = `<div class="empty">На «${PLACE_NAMES[currentPlace]}» нічого немає.<br>Натисни + щоб додати 👇</div>`;
     return;
   }
 
   list.innerHTML = visible.map(it => {
-    const otherPlaces = ALL_PLACES
-      .filter(p => p !== currentPlace && it[p])
-      .map(p => `${PLACE_NAMES[p]}: ${describe(it, p)}`)
-      .join('<br>');
-
+    const otherPlaces = ALL_PLACES.filter(p => p !== currentPlace && it[p]).map(p => `${PLACE_NAMES[p]}: ${describe(it, p)}`).join('<br>');
     return `
     <div class="card">
       <div class="name">${icon(it)} ${it.name}</div>
       <div class="info">${PLACE_NAMES[currentPlace]}: ${describe(it, currentPlace)}</div>
       ${otherPlaces ? `<div class="others">↔ Також є:<br>${otherPlaces}</div>` : ''}
-      <div class="total-on-card">💰 Всього по всіх: ${totalQty(it)}</div>
-      <div class="meta">👤 Додав: ${it.createdBy || '?'} · 📅 ${it.createdAt || '—'}<br>🕐 Остання зміна: ${it.updatedBy || '?'} · ${it.updatedAt || '—'}</div>
+      <div class="meta">👤 ${it.updatedBy || '?'} · 🕐 ${it.updatedAt || '—'}</div>
       <div class="btns">
         <button class="sell" onclick="openSell('${it.id}')">− Продаж</button>
         <button class="add" onclick="addOne('${it.id}')">+ Додати</button>
         <button class="move" onclick="openMove('${it.id}')">↔ Перемістити</button>
         <button class="del" onclick="delItem('${it.id}')">🗑</button>
       </div>
-    </div>
-  `}).join('');
-}
-
-function renderHistory(list) {
-  if (history.length === 0) {
-    list.innerHTML = '<div class="empty">Історія порожня.<br>Тут з\'являться всі операції 📋</div>';
-    return;
-  }
-  list.innerHTML = history.slice(0, 100).map(h => {
-    let cls = 'minus', sign = '';
-    if (h.type === 'sell') { cls = 'minus'; sign = '−'; }
-    else if (h.type === 'add') { cls = 'plus'; sign = '+'; }
-    else if (h.type === 'move') { cls = 'move'; sign = '↔'; }
-    return `
-      <div class="hist-item">
-        <div class="hist-head">
-          <span class="hist-name">${icon({type: h.itemType})} ${h.name}</span>
-          <span class="hist-change ${cls}">${sign}${h.qty}</span>
-        </div>
-        <div class="hist-detail">${h.detail}</div>
-        <div class="hist-time">👤 ${h.user || '?'} · 🕐 ${h.time}</div>
-      </div>
-    `;
+    </div>`;
   }).join('');
 }
 
 function describe(it, place) {
-  const s = it[place];
-  if (!s) return null;
+  const s = it[place]; if (!s) return null;
   if (it.type === 'drink') return `${s.full} повних · ${s.open} мл`;
   if (it.type === 'snack') return `${s.qty} шт`;
   if (it.type === 'tea') return `${s.packs} уп. × ${s.packWeight} г · ${s.open} г`;
   return '';
 }
-
-function totalQty(it) {
-  let total = 0, unit = 'шт';
-  if (it.type === 'drink') { total = ALL_PLACES.reduce((s,p) => { const x = it[p]; return s + (x ? x.full * x.vol + x.open : 0); }, 0); unit = 'мл'; }
-  else if (it.type === 'snack') { total = ALL_PLACES.reduce((s,p) => s + (it[p] ? it[p].qty : 0), 0); }
-  else if (it.type === 'tea') { total = ALL_PLACES.reduce((s,p) => { const x = it[p]; return s + (x ? x.packs * x.packWeight + x.open : 0); }, 0); unit = 'г'; }
-  return total + ' ' + unit;
-}
-
 function icon(it) { return it.type === 'drink' ? '🥃' : it.type === 'snack' ? '🍫' : '🍵'; }
-
 function emptyState(type) {
   if (type === 'drink') return { full: 0, vol: 500, open: 0 };
   if (type === 'snack') return { qty: 0, pack: 1 };
@@ -304,20 +223,13 @@ function emptyState(type) {
 
 window.openAdd = function() {
   document.getElementById('f_name').value = '';
-  document.getElementById('f_type').value = 'drink';
-  document.getElementById('f_full').value = 0;
-  document.getElementById('f_vol').value = 500;
-  document.getElementById('f_open').value = 0;
-  document.getElementById('f_qty').value = 0;
-  document.getElementById('f_pack').value = 1;
-  document.getElementById('f_packs').value = 0;
-  document.getElementById('f_pack_weight').value = 100;
+  document.getElementById('f_full').value = 0; document.getElementById('f_open').value = 0;
+  document.getElementById('f_qty').value = 0; document.getElementById('f_packs').value = 0;
   document.getElementById('f_tea_open').value = 0;
-  document.getElementById('placeInfo').textContent = 'Буде додано на: ' + PLACE_NAMES[currentPlace];
+  document.getElementById('placeInfo').textContent = 'Додано на: ' + PLACE_NAMES[currentPlace];
   toggleFields();
   addDlg.showModal();
 };
-
 window.toggleFields = function() {
   const t = document.getElementById('f_type').value;
   document.getElementById('drinkFields').style.display = t === 'drink' ? '' : 'none';
@@ -329,57 +241,30 @@ window.saveDrink = async function() {
   const name = document.getElementById('f_name').value.trim();
   if (!name) return alert('Введи назву');
   const type = document.getElementById('f_type').value;
-  const item = { name, type, createdAt: now(), createdBy: userName, updatedAt: now(), updatedBy: userName };
-
-  if (type === 'drink') {
-    item[currentPlace] = {
-      full: +document.getElementById('f_full').value || 0,
-      vol: +document.getElementById('f_vol').value || 500,
-      open: +document.getElementById('f_open').value || 0
-    };
-  } else if (type === 'snack') {
-    item[currentPlace] = {
-      qty: +document.getElementById('f_qty').value || 0,
-      pack: +document.getElementById('f_pack').value || 1
-    };
-  } else {
-    item[currentPlace] = {
-      packs: +document.getElementById('f_packs').value || 0,
-      packWeight: +document.getElementById('f_pack_weight').value || 100,
-      open: +document.getElementById('f_tea_open').value || 0
-    };
-  }
+  const item = { name, type, updatedAt: now(), updatedBy: userName };
+  
+  if (type === 'drink') item[currentPlace] = { full: +document.getElementById('f_full').value || 0, vol: +document.getElementById('f_vol').value || 500, open: +document.getElementById('f_open').value || 0 };
+  else if (type === 'snack') item[currentPlace] = { qty: +document.getElementById('f_qty').value || 0, pack: 1 };
+  else item[currentPlace] = { packs: +document.getElementById('f_packs').value || 0, packWeight: +document.getElementById('f_pack_weight').value || 100, open: +document.getElementById('f_tea_open').value || 0 };
 
   await setDoc(doc(collection(db, 'items')), item);
-  await addDoc(collection(db, 'history'), {
-    type: 'add', name, itemType: type, qty: totalQty(item),
-    detail: `Додано на ${PLACE_NAMES[currentPlace]}`, time: now(), user: userName, timestamp: Date.now()
-  });
   addDlg.close();
 };
 
 window.addOne = async function(id) {
   const it = items.find(x => x.id === id);
-  const s = it[currentPlace];
-  if (!s) return;
-  let addDesc = '';
-  const upd = {};
-  if (it.type === 'drink') { addDesc = '+1 пляшка'; upd[currentPlace] = { ...s, full: s.full + 1 }; }
-  else if (it.type === 'snack') { addDesc = '+1 шт'; upd[currentPlace] = { ...s, qty: s.qty + 1 }; }
-  else if (it.type === 'tea') { addDesc = '+1 упаковка'; upd[currentPlace] = { ...s, packs: s.packs + 1 }; }
-  upd.updatedAt = now();
-  upd.updatedBy = userName;
+  const s = { ...it[currentPlace] }; if (!s) return;
+  const upd = { updatedAt: now(), updatedBy: userName };
+  if (it.type === 'drink') upd[currentPlace] = { ...s, full: s.full + 1 };
+  else if (it.type === 'snack') upd[currentPlace] = { ...s, qty: s.qty + 1 };
+  else upd[currentPlace] = { ...s, packs: s.packs + 1 };
   await updateDoc(doc(db, 'items', id), upd);
-  await addDoc(collection(db, 'history'), {
-    type: 'add', name: it.name, itemType: it.type, qty: addDesc,
-    detail: `Поставка на ${PLACE_NAMES[currentPlace]}`, time: now(), user: userName, timestamp: Date.now()
-  });
 };
 
 window.openSell = function(id) {
   sellId = id;
   const it = items.find(x => x.id === id);
-  document.getElementById('sellTitle').textContent = `Продаж (${PLACE_NAMES[currentPlace]}): ${it.name}`;
+  document.getElementById('sellTitle').textContent = `Продаж: ${it.name}`;
   document.getElementById('sell_qty').value = it.type === 'drink' ? 50 : it.type === 'tea' ? 5 : 1;
   sellDlg.showModal();
 };
@@ -388,33 +273,23 @@ window.doSell = async function() {
   const qty = +document.getElementById('sell_qty').value;
   if (qty <= 0) return sellDlg.close();
   const it = items.find(x => x.id === sellId);
-  const s = { ...it[currentPlace] };
-  if (!s) return sellDlg.close();
+  const s = { ...it[currentPlace] }; if (!s) return sellDlg.close();
 
   if (it.type === 'drink') {
     let left = qty;
     if (s.open > 0) { const t = Math.min(s.open, left); s.open -= t; left -= t; }
     while (left > 0 && s.full > 0) { s.full -= 1; const t = Math.min(s.vol, left); s.open = s.vol - t; left -= t; }
   } else if (it.type === 'snack') {
-    if (s.qty < qty) { alert('Недостатньо! Є ' + s.qty); return; }
+    if (s.qty < qty) { alert('Мало! Є ' + s.qty); return; }
     s.qty -= qty;
   } else {
     let left = qty;
     if (s.open > 0) { const t = Math.min(s.open, left); s.open -= t; left -= t; }
     while (left > 0 && s.packs > 0) { s.packs -= 1; const t = Math.min(s.packWeight, left); s.open = s.packWeight - t; left -= t; }
   }
-
-  const upd = {};
+  const upd = { updatedAt: now(), updatedBy: userName };
   upd[currentPlace] = s;
-  upd.updatedAt = now();
-  upd.updatedBy = userName;
   await updateDoc(doc(db, 'items', it.id), upd);
-
-  const unit = it.type === 'drink' ? 'мл' : it.type === 'tea' ? 'г' : 'шт';
-  await addDoc(collection(db, 'history'), {
-    type: 'sell', name: it.name, itemType: it.type, qty: qty + ' ' + unit,
-    detail: `Продано з ${PLACE_NAMES[currentPlace]}`, time: now(), user: userName, timestamp: Date.now()
-  });
   sellDlg.close();
 };
 
@@ -422,8 +297,7 @@ window.openMove = function(id) {
   const it = items.find(x => x.id === id);
   moveData = { id };
   document.getElementById('moveTitle').textContent = `Перемістити: ${it.name}`;
-  document.getElementById('moveInfo').innerHTML =
-    `Звідки: <b>${PLACE_NAMES[currentPlace]}</b><br>Доступно: ${describe(it, currentPlace)}`;
+  document.getElementById('moveInfo').innerHTML = `Звідки: <b>${PLACE_NAMES[currentPlace]}</b><br>Доступно: ${describe(it, currentPlace)}`;
   const sel = document.getElementById('move_to');
   Array.from(sel.options).forEach(o => o.style.display = o.value === currentPlace ? 'none' : '');
   sel.value = ALL_PLACES.find(p => p !== currentPlace);
@@ -443,10 +317,8 @@ window.doMove = async function() {
   if (it.type === 'drink' && !it[to]) sTo.vol = sFrom.vol;
   if (it.type === 'tea' && !it[to]) sTo.packWeight = sFrom.packWeight;
 
-  const unit = it.type === 'drink' ? 'мл' : it.type === 'tea' ? 'г' : 'шт';
-
   if (it.type === 'snack') {
-    if (sFrom.qty < qty) { alert('Недостатньо! Є ' + sFrom.qty); return; }
+    if (sFrom.qty < qty) { alert('Мало! Є ' + sFrom.qty); return; }
     sFrom.qty -= qty; sTo.qty += qty;
   } else if (it.type === 'drink') {
     let left = qty;
@@ -457,9 +329,27 @@ window.doMove = async function() {
     if (sFrom.open > 0) { const t = Math.min(sFrom.open, left); sFrom.open -= t; left -= t; sTo.open += t; }
     while (left > 0 && sFrom.packs > 0) { sFrom.packs -= 1; const t = Math.min(sFrom.packWeight, left); left -= t; sTo.open += t; }
   }
+  const upd = { updatedAt: now(), updatedBy: userName };
+  upd[from] = sFrom; upd[to] = sTo;
+  await updateDoc(doc(db, 'items', it.id), upd);
+  moveDlg.close();
+};
 
-  const upd = {};
-  upd[from] = sFrom;
-  upd[to] = sTo;
-  upd.updatedAt = now();
-  upd.updatedBy = userNa
+window.delItem = async function(id) {
+  if (!confirm('Видалити?')) return;
+  await deleteDoc(doc(db, 'items', id));
+};
+
+window.switchPlace = function(p) {
+  currentPlace = p;
+  ['bar', 'wh1', 'wh2'].forEach(x => {
+    const btn = document.getElementById('tab' + x.charAt(0).toUpperCase() + x.slice(1));
+    if (btn) btn.classList.toggle('active', x === p);
+  });
+  render();
+};
+
+if (!userName) nameDlg.showModal();
+</script>
+</body>
+</html>
