@@ -161,6 +161,7 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
+// ВИКОРИСТОВУЄМО ЗВИЧАЙНИЙ getFirestore, ЯК У РОБОЧОМУ КОДІ
 const db = getFirestore(app);
 
 const PLACE_NAMES = { bar: '🍸 Бар', wh1: '🏪 Склад 1', wh2: '🏬 Склад 2' };
@@ -461,7 +462,4 @@ window.doMove = async function() {
   upd[to] = sTo;
   upd.updatedAt = now();
   upd.updatedBy = userName;
-  await updateDoc(doc(db, 'items', it.id), upd);
-
-  await addDoc(collection(db, 'history'), {
-    type: 'mov
+  await updateDoc(doc(db, 'items', it.id), upd)
