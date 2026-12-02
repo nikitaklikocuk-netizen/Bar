@@ -11,19 +11,31 @@
   .top-info { font-size: 12px; color: #888; margin-bottom: 12px; }
   .top-info .online { color: #16a34a; font-weight: bold; }
 
-  .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
-  .tabs button { flex: 1; padding: 12px 4px; border: 2px solid #ddd; background: white; border-radius: 10px; font-size: 13px; font-weight: bold; color: #555; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+  .tabs button { flex: 1; min-width: 80px; padding: 12px 4px; border: 2px solid #ddd; background: white; border-radius: 10px; font-size: 12px; font-weight: bold; color: #555; }
   .tabs button.active { background: #6d28d9; color: white; border-color: #6d28d9; }
+
+  /* Поле пошуку */
+  .search-box { margin-bottom: 12px; }
+  .search-box input { width: 100%; padding: 14px; border-radius: 10px; border: 1px solid #ddd; font-size: 16px; outline: none; }
+  .search-box input:focus { border-color: #6d28d9; }
 
   .total-bar { background: #ede9fe; padding: 12px; border-radius: 12px; margin-bottom: 12px; border-left: 4px solid #6d28d9; font-size: 14px; }
   .total-bar b { color: #6d28d9; }
   .total-bar .line { margin-top: 4px; font-size: 13px; color: #555; }
 
-  .card { background: white; padding: 14px; border-radius: 12px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
-  .name { font-size: 17px; font-weight: bold; margin-bottom: 4px; }
-  .info { font-size: 14px; color: #666; margin-bottom: 6px; }
-  .others { font-size: 12px; color: #9333ea; margin-bottom: 6px; line-height: 1.5; }
-  .total-on-card { font-size: 12px; color: #059669; margin-bottom: 6px; font-weight: bold; }
+  .card { background: white; padding: 14px; border-radius: 12px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.1); transition: 0.2s; }
+  .card.out-of-stock { opacity: 0.6; background: #f9f9f9; border: 1px dashed #ccc; }
+  
+  .name { font-size: 17px; font-weight: bold; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center;}
+  .badge-none { background: #fee2e2; color: #b91c1c; font-size: 11px; padding: 4px 8px; border-radius: 10px; font-weight: bold; }
+  .badge-in { background: #dcfce7; color: #15803d; font-size: 11px; padding: 4px 8px; border-radius: 10px; font-weight: bold; }
+
+  /* Таблиця залишків для режиму "Усі місця" */
+  .stock-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 10px 0; }
+  .stock-item { background: #f5f3ff; padding: 8px; border-radius: 8px; text-align: center; font-size: 12px; }
+  .stock-item b { display: block; font-size: 14px; color: #6d28d9; margin-top: 4px;}
+
   .meta { font-size: 11px; color: #aaa; margin-bottom: 8px; }
   .btns { display: flex; gap: 6px; flex-wrap: wrap; }
   .btns button { flex: 1; min-width: 60px; padding: 11px 4px; border: none; border-radius: 8px; font-size: 13px; font-weight: bold; }
@@ -47,7 +59,6 @@
   .cancel { background: #eee; color: #333; }
   select { width: 100%; padding: 14px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; background: white; }
   .place-info { background: #f5f3ff; padding: 10px; border-radius: 8px; margin-bottom: 10px; font-size: 13px; color: #6d28d9; }
-
   .loading { text-align: center; padding: 40px; color: #6d28d9; font-size: 16px; }
 </style>
 </head>
@@ -57,9 +68,15 @@
 <div class="top-info" id="topInfo">Підключення...</div>
 
 <div class="tabs">
-  <button id="tabBar" class="active" onclick="switchPlace('bar')">🍸 Бар</button>
+  <button id="tabAll" class="active" onclick="switchPlace('all')">📦 Усі місця</button>
+  <button id="tabBar" onclick="switchPlace('bar')">🍸 Бар</button>
   <button id="tabWh1" onclick="switchPlace('wh1')">🏪 Склад 1</button>
   <button id="tabWh2" onclick="switchPlace('wh2')">🏬 Склад 2</button>
+</div>
+
+<!-- ПОЛЕ ПОШУКУ -->
+<div class="search-box">
+  <input type="text" id="searchInput" placeholder="🔍 Пошук за назвою..." oninput="render()">
 </div>
 
 <div class="total-bar" id="totalBar"></div>
@@ -150,7 +167,7 @@ const PLACE_NAMES = { bar: '🍸 Бар', wh1: '🏪 Склад 1', wh2: '🏬 �
 const ALL_PLACES = ['bar', 'wh1', 'wh2'];
 
 let items = [];
-let currentPlace = 'bar';
+let currentPlace = 'all'; // За замовчуванням показуємо ВСЕ
 let sellId = null, moveData = null;
 let userName = localStorage.getItem('bar_user_name') || '';
 
@@ -167,33 +184,98 @@ window.saveName = function() {
   render();
 };
 
-// СЛУХАЄМО ТІЛЬКИ ТОВАРИ
 onSnapshot(collection(db, 'items'), (snap) => {
   items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
   document.getElementById('topInfo').innerHTML = `<span class="online">🟢 Онлайн</span> · 👤 ${userName}`;
   render();
 });
 
+function isOutOfStock(it, place) {
+  if (place === 'all') {
+    // Якщо це режим "Усі місця", товар вважається відсутнім, тільки якщо його немає НІДЕ
+    const total = ALL_PLACES.reduce((sum, p) => sum + getNumericQty(it, p), 0);
+    return total === 0;
+  }
+  const s = it[place];
+  if (!s) return true;
+  return getNumericQty(it, place) === 0;
+}
+
+function getNumericQty(it, place) {
+  const s = it[place];
+  if (!s) return 0;
+  if (it.type === 'drink') return s.full * s.vol + s.open;
+  if (it.type === 'snack') return s.qty;
+  if (it.type === 'tea') return s.packs * s.packWeight + s.open;
+  return 0;
+}
+
 function render() {
   const totalItems = items.length;
-  const barCount = items.filter(it => it.bar).length;
-  const wh1Count = items.filter(it => it.wh1).length;
-  const wh2Count = items.filter(it => it.wh2).length;
-  document.getElementById('totalBar').innerHTML = `<b>${totalItems}</b> позицій<br><div class="line">🍸 Бар: <b>${barCount}</b> · 🏪 Склад 1: <b>${wh1Count}</b> · 🏬 Склад 2: <b>${wh2Count}</b></div>`;
+  document.getElementById('totalBar').innerHTML = `<b>${totalItems}</b> позицій всього в базі`;
 
   const list = document.getElementById('list');
-  const visible = items.filter(it => it[currentPlace]);
-  
+  const query = document.getElementById('searchInput').value.toLowerCase().trim();
+
+  // Фільтруємо
+  let visible = items;
+  if (currentPlace !== 'all') {
+    visible = items.filter(it => it[currentPlace]);
+  }
+  if (query) {
+    visible = visible.filter(it => it.name.toLowerCase().includes(query));
+  }
+
+  // Сортуємо (спочатку ті, що є в наявності)
+  visible.sort((a, b) => {
+    const aOut = isOutOfStock(a, currentPlace) ? 1 : 0;
+    const bOut = isOutOfStock(b, currentPlace) ? 1 : 0;
+    return aOut - bOut;
+  });
+
   if (visible.length === 0) {
-    list.innerHTML = `<div class="empty">На «${PLACE_NAMES[currentPlace]}» нічого немає.<br>Натисни + щоб додати 👇</div>`;
+    list.innerHTML = `<div class="empty">Нічого не знайдено.</div>`;
     return;
   }
 
   list.innerHTML = visible.map(it => {
+    const out = isOutOfStock(it, currentPlace);
+    
+    const badge = out 
+      ? `<span class="badge-none">Немає</span>` 
+      : `<span class="badge-in">В наявності</span>`;
+
+    // Якщо режим "Усі місця" - показуємо таблицю
+    if (currentPlace === 'all') {
+      return `
+      <div class="card ${out ? 'out-of-stock' : ''}">
+        <div class="name">
+          <span>${icon(it)} ${it.name}</span>
+          ${badge}
+        </div>
+        
+        <div class="stock-grid">
+          <div class="stock-item">🍸 Бар <b>${describeShort(it, 'bar')}</b></div>
+          <div class="stock-item">🏪 Склад 1 <b>${describeShort(it, 'wh1')}</b></div>
+          <div class="stock-item">🏬 Склад 2 <b>${describeShort(it, 'wh2')}</b></div>
+        </div>
+
+        <div class="meta">👤 ${it.updatedBy || '?'} · 🕐 ${it.updatedAt || '—'}</div>
+        <div class="btns">
+          <button class="move" onclick="openMove('${it.id}')">↔ Перемістити</button>
+          <button class="del" onclick="delItem('${it.id}')">🗑</button>
+        </div>
+      </div>`;
+    } 
+    
+    // Звичайний режим (Бар, Склад 1, Склад 2)
     const otherPlaces = ALL_PLACES.filter(p => p !== currentPlace && it[p]).map(p => `${PLACE_NAMES[p]}: ${describe(it, p)}`).join('<br>');
     return `
-    <div class="card">
-      <div class="name">${icon(it)} ${it.name}</div>
+    <div class="card ${out ? 'out-of-stock' : ''}">
+      <div class="name">
+        <span>${icon(it)} ${it.name}</span>
+        ${badge}
+      </div>
       <div class="info">${PLACE_NAMES[currentPlace]}: ${describe(it, currentPlace)}</div>
       ${otherPlaces ? `<div class="others">↔ Також є:<br>${otherPlaces}</div>` : ''}
       <div class="meta">👤 ${it.updatedBy || '?'} · 🕐 ${it.updatedAt || '—'}</div>
@@ -205,6 +287,15 @@ function render() {
       </div>
     </div>`;
   }).join('');
+}
+
+// Короткий опис для таблиці (наприклад: 5 пл. / 300 мл)
+function describeShort(it, place) {
+  const s = it[place]; if (!s) return '—';
+  if (it.type === 'drink') return `${s.full} пл. / ${s.open} мл`;
+  if (it.type === 'snack') return `${s.qty} шт`;
+  if (it.type === 'tea') return `${s.packs} уп. / ${s.open} г`;
+  return '—';
 }
 
 function describe(it, place) {
@@ -226,7 +317,9 @@ window.openAdd = function() {
   document.getElementById('f_full').value = 0; document.getElementById('f_open').value = 0;
   document.getElementById('f_qty').value = 0; document.getElementById('f_packs').value = 0;
   document.getElementById('f_tea_open').value = 0;
-  document.getElementById('placeInfo').textContent = 'Додано на: ' + PLACE_NAMES[currentPlace];
+  
+  let target = currentPlace === 'all' ? 'bar' : currentPlace; // Якщо "Усі", то за замовчуванням додаємо на Бар
+  document.getElementById('placeInfo').textContent = 'Буде додано на: ' + PLACE_NAMES[target];
   toggleFields();
   addDlg.showModal();
 };
@@ -243,9 +336,11 @@ window.saveDrink = async function() {
   const type = document.getElementById('f_type').value;
   const item = { name, type, updatedAt: now(), updatedBy: userName };
   
-  if (type === 'drink') item[currentPlace] = { full: +document.getElementById('f_full').value || 0, vol: +document.getElementById('f_vol').value || 500, open: +document.getElementById('f_open').value || 0 };
-  else if (type === 'snack') item[currentPlace] = { qty: +document.getElementById('f_qty').value || 0, pack: 1 };
-  else item[currentPlace] = { packs: +document.getElementById('f_packs').value || 0, packWeight: +document.getElementById('f_pack_weight').value || 100, open: +document.getElementById('f_tea_open').value || 0 };
+  let target = currentPlace === 'all' ? 'bar' : currentPlace;
+
+  if (type === 'drink') item[target] = { full: +document.getElementById('f_full').value || 0, vol: +document.getElementById('f_vol').value || 500, open: +document.getElementById('f_open').value || 0 };
+  else if (type === 'snack') item[target] = { qty: +document.getElementById('f_qty').value || 0, pack: 1 };
+  else item[target] = { packs: +document.getElementById('f_packs').value || 0, packWeight: +document.getElementById('f_pack_weight').value || 100, open: +document.getElementById('f_tea_open').value || 0 };
 
   await setDoc(doc(collection(db, 'items')), item);
   addDlg.close();
@@ -297,10 +392,21 @@ window.openMove = function(id) {
   const it = items.find(x => x.id === id);
   moveData = { id };
   document.getElementById('moveTitle').textContent = `Перемістити: ${it.name}`;
-  document.getElementById('moveInfo').innerHTML = `Звідки: <b>${PLACE_NAMES[currentPlace]}</b><br>Доступно: ${describe(it, currentPlace)}`;
+  document.getElementById('moveInfo').innerHTML = `Звідки: <b>${currentPlace === 'all' ? 'Оберіть звідки' : PLACE_NAMES[currentPlace]}</b><br>Доступно: ${currentPlace === 'all' ? 'оберіть місце для переміщення' : describe(it, currentPlace)}`;
   const sel = document.getElementById('move_to');
   Array.from(sel.options).forEach(o => o.style.display = o.value === currentPlace ? 'none' : '');
-  sel.value = ALL_PLACES.find(p => p !== currentPlace);
+  
+  if (currentPlace === 'all') {
+    // Якщо ми в "Усі", дозволяємо переміщати з бару
+    moveData.from = 'bar';
+    document.getElementById('moveInfo').innerHTML = `Звідки: <b>🍸 Бар</b><br>Доступно: ${describe(it, 'bar')}`;
+    Array.from(sel.options).forEach(o => o.style.display = o.value === 'bar' ? 'none' : '');
+    sel.value = 'wh1';
+  } else {
+    moveData.from = currentPlace;
+    sel.value = ALL_PLACES.find(p => p !== currentPlace);
+  }
+  
   document.getElementById('move_qty').value = 1;
   moveDlg.showModal();
 };
@@ -309,13 +415,16 @@ window.doMove = async function() {
   if (!moveData) return;
   const to = document.getElementById('move_to').value;
   const qty = +document.getElementById('move_qty').value;
-  if (qty <= 0 || to === currentPlace) return moveDlg.close();
-  const from = currentPlace;
+  const from = moveData.from;
+  
+  if (qty <= 0 || to === from) return moveDlg.close();
+  
   const it = items.find(x => x.id === moveData.id);
-  const sFrom = { ...it[from] };
+  const sFrom = it[from] ? { ...it[from] } : emptyState(it.type);
   const sTo = it[to] ? { ...it[to] } : emptyState(it.type);
-  if (it.type === 'drink' && !it[to]) sTo.vol = sFrom.vol;
-  if (it.type === 'tea' && !it[to]) sTo.packWeight = sFrom.packWeight;
+  
+  if (it.type === 'drink' && !it[to]) sTo.vol = sFrom.vol || 500;
+  if (it.type === 'tea' && !it[to]) sTo.packWeight = sFrom.packWeight || 100;
 
   if (it.type === 'snack') {
     if (sFrom.qty < qty) { alert('Мало! Є ' + sFrom.qty); return; }
@@ -323,11 +432,11 @@ window.doMove = async function() {
   } else if (it.type === 'drink') {
     let left = qty;
     if (sFrom.open > 0) { const t = Math.min(sFrom.open, left); sFrom.open -= t; left -= t; sTo.open += t; }
-    while (left > 0 && sFrom.full > 0) { sFrom.full -= 1; const t = Math.min(sFrom.vol, left); left -= t; sTo.open += t; }
+    while (left > 0 && sFrom.full > 0) { sFrom.full -= 1; const t = Math.min(sFrom.vol || 500, left); left -= t; sTo.open += t; }
   } else {
     let left = qty;
     if (sFrom.open > 0) { const t = Math.min(sFrom.open, left); sFrom.open -= t; left -= t; sTo.open += t; }
-    while (left > 0 && sFrom.packs > 0) { sFrom.packs -= 1; const t = Math.min(sFrom.packWeight, left); left -= t; sTo.open += t; }
+    while (left > 0 && sFrom.packs > 0) { sFrom.packs -= 1; const t = Math.min(sFrom.packWeight || 100, left); left -= t; sTo.open += t; }
   }
   const upd = { updatedAt: now(), updatedBy: userName };
   upd[from] = sFrom; upd[to] = sTo;
@@ -342,8 +451,9 @@ window.delItem = async function(id) {
 
 window.switchPlace = function(p) {
   currentPlace = p;
-  ['bar', 'wh1', 'wh2'].forEach(x => {
-    const btn = document.getElementById('tab' + x.charAt(0).toUpperCase() + x.slice(1));
+  ['all', 'bar', 'wh1', 'wh2'].forEach(x => {
+    const idName = x === 'all' ? 'tabAll' : 'tab' + x.charAt(0).toUpperCase() + x.slice(1);
+    const btn = document.getElementById(idName);
     if (btn) btn.classList.toggle('active', x === p);
   });
   render();
