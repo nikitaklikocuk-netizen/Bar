@@ -3,15 +3,159 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Тест</title>
+<title>Бар</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; font-family: sans-serif; }
+  body { background: #f0f0f0; padding: 12px; padding-bottom: 90px; }
+  h1 { font-size: 20px; margin-bottom: 4px; color: #333; }
+  .top-info { font-size: 12px; color: #888; margin-bottom: 12px; }
+  .top-info .online { color: #16a34a; font-weight: bold; }
+
+  .tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+  .tabs button { flex: 1; min-width: 80px; padding: 12px 4px; border: 2px solid #ddd; background: white; border-radius: 10px; font-size: 12px; font-weight: bold; color: #555; }
+  .tabs button.active { background: #6d28d9; color: white; border-color: #6d28d9; }
+
+  .search-box { margin-bottom: 12px; }
+  .search-box input { width: 100%; padding: 14px; border-radius: 10px; border: 1px solid #ddd; font-size: 16px; outline: none; }
+  .search-box input:focus { border-color: #6d28d9; }
+
+  .total-bar { background: #ede9fe; padding: 12px; border-radius: 12px; margin-bottom: 12px; border-left: 4px solid #6d28d9; font-size: 14px; }
+  .total-bar b { color: #6d28d9; }
+
+  .card { background: white; padding: 14px; border-radius: 12px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.1); transition: 0.2s; }
+  .card.out-of-stock { opacity: 0.6; background: #f9f9f9; border: 1px dashed #ccc; }
+  
+  .name { font-size: 17px; font-weight: bold; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center;}
+  .badge-none { background: #fee2e2; color: #b91c1c; font-size: 11px; padding: 4px 8px; border-radius: 10px; font-weight: bold; }
+  .badge-in { background: #dcfce7; color: #15803d; font-size: 11px; padding: 4px 8px; border-radius: 10px; font-weight: bold; }
+
+  .stock-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 10px 0; }
+  .stock-item { background: #f5f3ff; padding: 8px; border-radius: 8px; text-align: center; font-size: 12px; }
+  .stock-item b { display: block; font-size: 14px; color: #6d28d9; margin-top: 4px;}
+
+  .meta { font-size: 11px; color: #aaa; margin-bottom: 8px; }
+  .btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .btns button { flex: 1; min-width: 60px; padding: 11px 4px; border: none; border-radius: 8px; font-size: 13px; font-weight: bold; }
+  .sell { background: #6d28d9; color: white; }
+  .add { background: #ddd6fe; color: #4c1d95; }
+  .move { background: #fef3c7; color: #92400e; }
+  .del { background: #fee2e2; color: #b91c1c; flex: 0 0 auto !important; padding: 11px 14px !important; }
+
+  .fab { position: fixed; bottom: 20px; left: 12px; right: 12px; padding: 18px; border: none; border-radius: 12px; background: #6d28d9; color: white; font-size: 17px; font-weight: bold; box-shadow: 0 4px 12px rgba(0,0,0,.2); }
+  .empty { text-align: center; padding: 60px 20px; color: #999; font-size: 16px; line-height: 1.5; }
+
+  dialog { border: none; border-radius: 16px; padding: 20px; width: 90%; max-width: 400px; max-height: 85vh; overflow-y: auto; }
+  dialog::backdrop { background: rgba(0,0,0,.5); }
+  dialog h2 { font-size: 18px; margin-bottom: 14px; }
+  dialog input { width: 100%; padding: 14px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; }
+  dialog .row { display: flex; gap: 8px; }
+  dialog .row input { margin-bottom: 10px; }
+  dialog .actions { display: flex; gap: 8px; margin-top: 10px; }
+  dialog .actions button { flex: 1; padding: 14px; border: none; border-radius: 10px; font-size: 16px; font-weight: bold; }
+  .ok { background: #6d28d9; color: white; }
+  .cancel { background: #eee; color: #333; }
+  select { width: 100%; padding: 14px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; background: white; }
+  .place-info { background: #f5f3ff; padding: 10px; border-radius: 8px; margin-bottom: 10px; font-size: 13px; color: #6d28d9; }
+  .loading { text-align: center; padding: 40px; color: #6d28d9; font-size: 16px; }
+</style>
 </head>
 <body>
-<h1>Перевірка зв'язку</h1>
-<div id="status" style="font-size: 24px; color: orange; padding: 20px;">⏳ Чекаємо...</div>
+
+<h1>🍸 Бар</h1>
+<div class="top-info" id="topInfo">Підключення...</div>
+
+<div class="tabs">
+  <button id="tabAll" class="active" onclick="switchPlace('all')">📦 Усі місця</button>
+  <button id="tabBar" onclick="switchPlace('bar')">🍸 Бар</button>
+  <button id="tabWh1" onclick="switchPlace('wh1')">🏪 Склад 1</button>
+  <button id="tabWh2" onclick="switchPlace('wh2')">🏬 Склад 2</button>
+</div>
+
+<div class="search-box">
+  <input type="text" id="searchInput" placeholder="🔍 Пошук за назвою..." oninput="render()">
+</div>
+
+<div class="total-bar" id="totalBar"></div>
+<div id="list"><div class="loading">⏳ Завантаження даних...</div></div>
+<button class="fab" onclick="openAdd()" id="fab">+ Додати позицію</button>
+
+<dialog id="addDlg">
+  <h2>Нова позиція</h2>
+  <input id="f_name" placeholder="Назва (Горілка, Чай...)">
+  <select id="f_type" onchange="toggleFields()">
+    <option value="drink">🥃 Напій (мл)</option>
+    <option value="snack">🍫 Снек (штуки)</option>
+    <option value="tea">🍵 Чай (грами)</option>
+  </select>
+  <div id="drinkFields">
+    <div class="row">
+      <input id="f_full" type="number" placeholder="Повних пляшок" value="0">
+      <input id="f_vol" type="number" placeholder="Об'єм (мл)" value="500">
+    </div>
+    <input id="f_open" type="number" placeholder="Відкрита (мл)" value="0">
+  </div>
+  <div id="snackFields" style="display:none">
+    <input id="f_qty" type="number" placeholder="Штук" value="0">
+  </div>
+  <div id="teaFields" style="display:none">
+    <div class="row">
+      <input id="f_packs" type="number" placeholder="Упаковок" value="0">
+      <input id="f_pack_weight" type="number" placeholder="Вага (г)" value="100">
+    </div>
+    <input id="f_tea_open" type="number" placeholder="Відкрита (г)" value="0">
+  </div>
+  <div class="place-info" id="placeInfo"></div>
+  <div class="actions">
+    <button class="cancel" onclick="addDlg.close()">Скасувати</button>
+    <button class="ok" onclick="saveDrink()">Зберегти</button>
+  </div>
+</dialog>
+
+<dialog id="sellDlg">
+  <h2 id="sellTitle">Продаж</h2>
+  <input id="sell_qty" type="number" placeholder="Скільки?" value="1">
+  <div class="actions">
+    <button class="cancel" onclick="sellDlg.close()">Скасувати</button>
+    <button class="ok" onclick="doSell()">Списати</button>
+  </div>
+</dialog>
+
+<dialog id="moveDlg">
+  <h2 id="moveTitle">Перемістити</h2>
+  <div class="place-info" id="moveInfo"></div>
+  <select id="move_to">
+    <option value="bar">🍸 Бар</option>
+    <option value="wh1">🏪 Склад 1</option>
+    <option value="wh2">🏬 Склад 2</option>
+  </select>
+  
+  <div id="moveTypeWrapper" style="display:none; margin-bottom: 10px;">
+    <label style="font-size:13px;color:#666;font-weight:bold;display:block;margin-bottom:6px">Що переміщуємо?</label>
+    <select id="move_type" onchange="updateMoveHint()">
+      <option value="bottles">🍾 Пляшками (цілі)</option>
+      <option value="ml">🥃 Мілілітрами (відкрита)</option>
+    </select>
+  </div>
+
+  <label style="font-size:13px;color:#666;font-weight:bold;display:block;margin-bottom:6px">Кількість?</label>
+  <input id="move_qty" type="number" value="1">
+  <div class="actions">
+    <button class="cancel" onclick="moveDlg.close()">Скасувати</button>
+    <button class="ok" onclick="doMove()">Перемістити</button>
+  </div>
+</dialog>
+
+<dialog id="nameDlg">
+  <h2>👤 Хто ти?</h2>
+  <input id="userName" placeholder="Твоє ім'я">
+  <div class="actions">
+    <button class="ok" onclick="saveName()" style="flex:1">Продовжити</button>
+  </div>
+</dialog>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-import { getFirestore, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+import { getFirestore, collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCzllpbFdtcWHhItKFw_sFXEBgIkPS9CO8",
@@ -25,13 +169,295 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
+const PLACE_NAMES = { bar: '🍸 Бар', wh1: '🏪 Склад 1', wh2: '🏬 Склад 2' };
+const ALL_PLACES = ['bar', 'wh1', 'wh2'];
+
+let items = [];
+let currentPlace = 'all';
+let sellId = null, moveData = null;
+let userName = localStorage.getItem('bar_user_name') || '';
+
+function now() {
+  return new Date().toLocaleString('uk-UA', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+window.saveName = function() {
+  const n = document.getElementById('userName').value.trim();
+  if (!n) return alert('Введи ім\'я');
+  userName = n;
+  localStorage.setItem('bar_user_name', n);
+  nameDlg.close();
+  render();
+};
+
 onSnapshot(collection(db, 'items'), (snap) => {
-  document.getElementById('status').innerHTML = '🟢 УСПІХ! Зв\'язок є.';
-  document.getElementById('status').style.color = 'green';
-}, (error) => {
-  document.getElementById('status').innerHTML = '🔴 ПОМИЛКА: ' + error.message;
-  document.getElementById('status').style.color = 'red';
+  items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  document.getElementById('topInfo').innerHTML = `<span class="online">🟢 Онлайн</span> · 👤 ${userName}`;
+  render();
 });
-</script>
-</body>
-</html>
+
+function isOutOfStock(it, place) {
+  if (place === 'all') {
+    const total = ALL_PLACES.reduce((sum, p) => sum + getNumericQty(it, p), 0);
+    return total === 0;
+  }
+  const s = it[place];
+  if (!s) return true;
+  return getNumericQty(it, place) === 0;
+}
+
+function getNumericQty(it, place) {
+  const s = it[place];
+  if (!s) return 0;
+  if (it.type === 'drink') return s.full * s.vol + s.open;
+  if (it.type === 'snack') return s.qty;
+  if (it.type === 'tea') return s.packs * s.packWeight + s.open;
+  return 0;
+}
+
+function render() {
+  const totalItems = items.length;
+  document.getElementById('totalBar').innerHTML = `<b>${totalItems}</b> позицій всього в базі`;
+
+  const list = document.getElementById('list');
+  const query = document.getElementById('searchInput').value.toLowerCase().trim();
+
+  let visible = items;
+  if (currentPlace !== 'all') {
+    visible = items.filter(it => it[currentPlace]);
+  }
+  if (query) {
+    visible = visible.filter(it => it.name.toLowerCase().includes(query));
+  }
+
+  visible.sort((a, b) => {
+    const aOut = isOutOfStock(a, currentPlace) ? 1 : 0;
+    const bOut = isOutOfStock(b, currentPlace) ? 1 : 0;
+    return aOut - bOut;
+  });
+
+  if (visible.length === 0) {
+    list.innerHTML = `<div class="empty">Нічого не знайдено.</div>`;
+    return;
+  }
+
+  list.innerHTML = visible.map(it => {
+    const out = isOutOfStock(it, currentPlace);
+    const badge = out ? `<span class="badge-none">Немає</span>` : `<span class="badge-in">В наявності</span>`;
+
+    if (currentPlace === 'all') {
+      return `
+      <div class="card ${out ? 'out-of-stock' : ''}">
+        <div class="name">
+          <span>${icon(it)} ${it.name}</span>
+          ${badge}
+        </div>
+        <div class="stock-grid">
+          <div class="stock-item">🍸 Бар <b>${describeShort(it, 'bar')}</b></div>
+          <div class="stock-item">🏪 Склад 1 <b>${describeShort(it, 'wh1')}</b></div>
+          <div class="stock-item">🏬 Склад 2 <b>${describeShort(it, 'wh2')}</b></div>
+        </div>
+        <div class="meta">👤 ${it.updatedBy || '?'} · 🕐 ${it.updatedAt || '—'}</div>
+        <div class="btns">
+          <button class="move" onclick="openMove('${it.id}')">↔ Перемістити</button>
+          <button class="del" onclick="delItem('${it.id}')">🗑</button>
+        </div>
+      </div>`;
+    } 
+    
+    const otherPlaces = ALL_PLACES.filter(p => p !== currentPlace && it[p]).map(p => `${PLACE_NAMES[p]}: ${describe(it, p)}`).join('<br>');
+    return `
+    <div class="card ${out ? 'out-of-stock' : ''}">
+      <div class="name">
+        <span>${icon(it)} ${it.name}</span>
+        ${badge}
+      </div>
+      <div class="info">${PLACE_NAMES[currentPlace]}: ${describe(it, currentPlace)}</div>
+      ${otherPlaces ? `<div class="others">↔ Також є:<br>${otherPlaces}</div>` : ''}
+      <div class="meta">👤 ${it.updatedBy || '?'} · 🕐 ${it.updatedAt || '—'}</div>
+      <div class="btns">
+        <button class="sell" onclick="openSell('${it.id}')">− Продаж</button>
+        <button class="add" onclick="addOne('${it.id}')">+ Додати</button>
+        <button class="move" onclick="openMove('${it.id}')">↔ Перемістити</button>
+        <button class="del" onclick="delItem('${it.id}')">🗑</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function describeShort(it, place) {
+  const s = it[place]; if (!s) return '—';
+  if (it.type === 'drink') return `${s.full} пл. / ${s.open} мл`;
+  if (it.type === 'snack') return `${s.qty} шт`;
+  if (it.type === 'tea') return `${s.packs} уп. / ${s.open} г`;
+  return '—';
+}
+
+function describe(it, place) {
+  const s = it[place]; if (!s) return null;
+  if (it.type === 'drink') return `${s.full} повних · ${s.open} мл`;
+  if (it.type === 'snack') return `${s.qty} шт`;
+  if (it.type === 'tea') return `${s.packs} уп. × ${s.packWeight} г · ${s.open} г`;
+  return '';
+}
+function icon(it) { return it.type === 'drink' ? '🥃' : it.type === 'snack' ? '🍫' : '🍵'; }
+function emptyState(type) {
+  if (type === 'drink') return { full: 0, vol: 500, open: 0 };
+  if (type === 'snack') return { qty: 0, pack: 1 };
+  return { packs: 0, packWeight: 100, open: 0 };
+}
+
+window.openAdd = function() {
+  document.getElementById('f_name').value = '';
+  document.getElementById('f_full').value = 0; document.getElementById('f_open').value = 0;
+  document.getElementById('f_qty').value = 0; document.getElementById('f_packs').value = 0;
+  document.getElementById('f_tea_open').value = 0;
+  let target = currentPlace === 'all' ? 'bar' : currentPlace;
+  document.getElementById('placeInfo').textContent = 'Буде додано на: ' + PLACE_NAMES[target];
+  toggleFields();
+  addDlg.showModal();
+};
+window.toggleFields = function() {
+  const t = document.getElementById('f_type').value;
+  document.getElementById('drinkFields').style.display = t === 'drink' ? '' : 'none';
+  document.getElementById('snackFields').style.display = t === 'snack' ? '' : 'none';
+  document.getElementById('teaFields').style.display = t === 'tea' ? '' : 'none';
+};
+
+window.saveDrink = async function() {
+  const name = document.getElementById('f_name').value.trim();
+  if (!name) return alert('Введи назву');
+  const type = document.getElementById('f_type').value;
+  const item = { name, type, updatedAt: now(), updatedBy: userName };
+  let target = currentPlace === 'all' ? 'bar' : currentPlace;
+
+  if (type === 'drink') item[target] = { full: +document.getElementById('f_full').value || 0, vol: +document.getElementById('f_vol').value || 500, open: +document.getElementById('f_open').value || 0 };
+  else if (type === 'snack') item[target] = { qty: +document.getElementById('f_qty').value || 0, pack: 1 };
+  else item[target] = { packs: +document.getElementById('f_packs').value || 0, packWeight: +document.getElementById('f_pack_weight').value || 100, open: +document.getElementById('f_tea_open').value || 0 };
+
+  await setDoc(doc(collection(db, 'items')), item);
+  addDlg.close();
+};
+
+window.addOne = async function(id) {
+  const it = items.find(x => x.id === id);
+  const s = { ...it[currentPlace] }; if (!s) return;
+  const upd = { updatedAt: now(), updatedBy: userName };
+  if (it.type === 'drink') upd[currentPlace] = { ...s, full: s.full + 1 };
+  else if (it.type === 'snack') upd[currentPlace] = { ...s, qty: s.qty + 1 };
+  else upd[currentPlace] = { ...s, packs: s.packs + 1 };
+  await updateDoc(doc(db, 'items', id), upd);
+};
+
+window.openSell = function(id) {
+  sellId = id;
+  const it = items.find(x => x.id === id);
+  document.getElementById('sellTitle').textContent = `Продаж: ${it.name}`;
+  document.getElementById('sell_qty').value = it.type === 'drink' ? 50 : it.type === 'tea' ? 5 : 1;
+  sellDlg.showModal();
+};
+
+window.doSell = async function() {
+  const qty = +document.getElementById('sell_qty').value;
+  if (qty <= 0) return sellDlg.close();
+  const it = items.find(x => x.id === sellId);
+  const s = { ...it[currentPlace] }; if (!s) return sellDlg.close();
+
+  if (it.type === 'drink') {
+    let left = qty;
+    if (s.open > 0) { const t = Math.min(s.open, left); s.open -= t; left -= t; }
+    while (left > 0 && s.full > 0) { s.full -= 1; const t = Math.min(s.vol, left); s.open = s.vol - t; left -= t; }
+  } else if (it.type === 'snack') {
+    if (s.qty < qty) { alert('Мало! Є ' + s.qty); return; }
+    s.qty -= qty;
+  } else {
+    let left = qty;
+    if (s.open > 0) { const t = Math.min(s.open, left); s.open -= t; left -= t; }
+    while (left > 0 && s.packs > 0) { s.packs -= 1; const t = Math.min(s.packWeight, left); s.open = s.packWeight - t; left -= t; }
+  }
+  const upd = { updatedAt: now(), updatedBy: userName };
+  upd[currentPlace] = s;
+  await updateDoc(doc(db, 'items', it.id), upd);
+  sellDlg.close();
+};
+
+window.openMove = function(id) {
+  const it = items.find(x => x.id === id);
+  moveData = { id };
+  document.getElementById('moveTitle').textContent = `Перемістити: ${it.name}`;
+  
+  const sel = document.getElementById('move_to');
+  if (currentPlace === 'all') {
+    moveData.from = 'bar';
+    document.getElementById('moveInfo').innerHTML = `Звідки: <b>🍸 Бар</b><br>Доступно: ${describe(it, 'bar')}`;
+    Array.from(sel.options).forEach(o => o.style.display = o.value === 'bar' ? 'none' : '');
+    sel.value = 'wh1';
+  } else {
+    moveData.from = currentPlace;
+    document.getElementById('moveInfo').innerHTML = `Звідки: <b>${PLACE_NAMES[currentPlace]}</b><br>Доступно: ${describe(it, currentPlace)}`;
+    Array.from(sel.options).forEach(o => o.style.display = o.value === currentPlace ? 'none' : '');
+    sel.value = ALL_PLACES.find(p => p !== currentPlace);
+  }
+  
+  const typeWrapper = document.getElementById('moveTypeWrapper');
+  if (it.type === 'drink') {
+    typeWrapper.style.display = 'block';
+    document.getElementById('move_type').value = 'bottles';
+    document.getElementById('move_qty').value = 1;
+  } else {
+    typeWrapper.style.display = 'none';
+    document.getElementById('move_qty').value = 1;
+  }
+  
+  moveDlg.showModal();
+};
+
+window.updateMoveHint = function() {
+  const type = document.getElementById('move_type').value;
+  const input = document.getElementById('move_qty');
+  if (type === 'bottles') {
+    input.value = 1;
+    input.placeholder = "Кількість пляшок";
+  } else {
+    input.value = 50;
+    input.placeholder = "Кількість мл";
+  }
+};
+
+window.doMove = async function() {
+  if (!moveData) return;
+  const to = document.getElementById('move_to').value;
+  let qty = +document.getElementById('move_qty').value;
+  const from = moveData.from;
+  
+  if (qty <= 0 || to === from) return moveDlg.close();
+  
+  const it = items.find(x => x.id === moveData.id);
+  const sFrom = it[from] ? { ...it[from] } : emptyState(it.type);
+  const sTo = it[to] ? { ...it[to] } : emptyState(it.type);
+  
+  if (it.type === 'drink' && !it[to]) sTo.vol = sFrom.vol || 500;
+  if (it.type === 'tea' && !it[to]) sTo.packWeight = sFrom.packWeight || 100;
+
+  if (it.type === 'snack') {
+    if (sFrom.qty < qty) { alert('Мало! Є ' + sFrom.qty); return; }
+    sFrom.qty -= qty; sTo.qty += qty;
+  } else if (it.type === 'drink') {
+    const moveType = document.getElementById('move_type').value;
+    if (moveType === 'bottles') {
+      if (sFrom.full < qty) { alert(`Мало повних пляшок! Є тільки ${sFrom.full}`); return; }
+      sFrom.full -= qty;
+      sTo.full += qty;
+    } else {
+      let left = qty;
+      if (sFrom.open > 0) { const t = Math.min(sFrom.open, left); sFrom.open -= t; left -= t; sTo.open += t; }
+      while (left > 0 && sFrom.full > 0) { sFrom.full -= 1; const t = Math.min(sFrom.vol || 500, left); left -= t; sTo.open += t; }
+      if (left > 0) { alert('Недостатньо залишку!'); return; }
+    }
+  } else {
+    let left = qty;
+    if (sFrom.open > 0) { const t = Math.min(sFrom.open, left); sFrom.open -= t; left -= t; sTo.open += t; }
+    while (left > 0 && sFrom.packs > 0) { sFrom.packs -= 1; const t = Math.min(sFrom.packWeight || 100, left); left -= t; sTo.open += t; }
+  }
+  
+  const upd = { 
