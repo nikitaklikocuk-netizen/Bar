@@ -22,13 +22,9 @@
   .total-bar { background: #ede9fe; padding: 12px; border-radius: 12px; margin-bottom: 12px; border-left: 4px solid #6d28d9; font-size: 14px; }
   .total-bar b { color: #6d28d9; }
 
-  .card { background: white; padding: 14px; border-radius: 12px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.1); transition: 0.2s; }
-  .card.out-of-stock { opacity: 0.6; background: #f9f9f9; border: 1px dashed #ccc; }
+  .card { background: white; padding: 14px; border-radius: 12px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  .name { font-size: 17px; font-weight: bold; margin-bottom: 4px; display: flex; justify-content: space-between;}
   
-  .name { font-size: 17px; font-weight: bold; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center;}
-  .badge-none { background: #fee2e2; color: #b91c1c; font-size: 11px; padding: 4px 8px; border-radius: 10px; font-weight: bold; }
-  .badge-in { background: #dcfce7; color: #15803d; font-size: 11px; padding: 4px 8px; border-radius: 10px; font-weight: bold; }
-
   .stock-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 10px 0; }
   .stock-item { background: #f5f3ff; padding: 8px; border-radius: 8px; text-align: center; font-size: 12px; }
   .stock-item b { display: block; font-size: 14px; color: #6d28d9; margin-top: 4px;}
@@ -42,7 +38,7 @@
   .del { background: #fee2e2; color: #b91c1c; flex: 0 0 auto !important; padding: 11px 14px !important; }
 
   .fab { position: fixed; bottom: 20px; left: 12px; right: 12px; padding: 18px; border: none; border-radius: 12px; background: #6d28d9; color: white; font-size: 17px; font-weight: bold; box-shadow: 0 4px 12px rgba(0,0,0,.2); }
-  .empty { text-align: center; padding: 60px 20px; color: #999; font-size: 16px; line-height: 1.5; }
+  .empty { text-align: center; padding: 60px 20px; color: #999; font-size: 16px; }
 
   dialog { border: none; border-radius: 16px; padding: 20px; width: 90%; max-width: 400px; max-height: 85vh; overflow-y: auto; }
   dialog::backdrop { background: rgba(0,0,0,.5); }
@@ -65,14 +61,14 @@
 <div class="top-info" id="topInfo">Підключення...</div>
 
 <div class="tabs">
-  <button id="tabAll" class="active" onclick="switchPlace('all')">📦 Усі місця</button>
+  <button id="tabAll" class="active" onclick="switchPlace('all')">📦 Усі</button>
   <button id="tabBar" onclick="switchPlace('bar')">🍸 Бар</button>
   <button id="tabWh1" onclick="switchPlace('wh1')">🏪 Склад 1</button>
   <button id="tabWh2" onclick="switchPlace('wh2')">🏬 Склад 2</button>
 </div>
 
 <div class="search-box">
-  <input type="text" id="searchInput" placeholder="🔍 Пошук за назвою..." oninput="render()">
+  <input type="text" id="searchInput" placeholder="🔍 Пошук..." oninput="render()">
 </div>
 
 <div class="total-bar" id="totalBar"></div>
@@ -128,16 +124,7 @@
     <option value="wh1">🏪 Склад 1</option>
     <option value="wh2">🏬 Склад 2</option>
   </select>
-  
-  <div id="moveTypeWrapper" style="display:none; margin-bottom: 10px;">
-    <label style="font-size:13px;color:#666;font-weight:bold;display:block;margin-bottom:6px">Що переміщуємо?</label>
-    <select id="move_type" onchange="updateMoveHint()">
-      <option value="bottles">🍾 Пляшками (цілі)</option>
-      <option value="ml">🥃 Мілілітрами (відкрита)</option>
-    </select>
-  </div>
-
-  <label style="font-size:13px;color:#666;font-weight:bold;display:block;margin-bottom:6px">Кількість?</label>
+  <label style="font-size:13px;color:#666;font-weight:bold;display:block;margin-bottom:6px">Кількість (мл або шт)?</label>
   <input id="move_qty" type="number" value="1">
   <div class="actions">
     <button class="cancel" onclick="moveDlg.close()">Скасувати</button>
@@ -196,28 +183,8 @@ onSnapshot(collection(db, 'items'), (snap) => {
   render();
 });
 
-function isOutOfStock(it, place) {
-  if (place === 'all') {
-    const total = ALL_PLACES.reduce((sum, p) => sum + getNumericQty(it, p), 0);
-    return total === 0;
-  }
-  const s = it[place];
-  if (!s) return true;
-  return getNumericQty(it, place) === 0;
-}
-
-function getNumericQty(it, place) {
-  const s = it[place];
-  if (!s) return 0;
-  if (it.type === 'drink') return s.full * s.vol + s.open;
-  if (it.type === 'snack') return s.qty;
-  if (it.type === 'tea') return s.packs * s.packWeight + s.open;
-  return 0;
-}
-
 function render() {
-  const totalItems = items.length;
-  document.getElementById('totalBar').innerHTML = `<b>${totalItems}</b> позицій всього в базі`;
+  document.getElementById('totalBar').innerHTML = `<b>${items.length}</b> позицій всього`;
 
   const list = document.getElementById('list');
   const query = document.getElementById('searchInput').value.toLowerCase().trim();
@@ -230,34 +197,21 @@ function render() {
     visible = visible.filter(it => it.name.toLowerCase().includes(query));
   }
 
-  visible.sort((a, b) => {
-    const aOut = isOutOfStock(a, currentPlace) ? 1 : 0;
-    const bOut = isOutOfStock(b, currentPlace) ? 1 : 0;
-    return aOut - bOut;
-  });
-
   if (visible.length === 0) {
     list.innerHTML = `<div class="empty">Нічого не знайдено.</div>`;
     return;
   }
 
   list.innerHTML = visible.map(it => {
-    const out = isOutOfStock(it, currentPlace);
-    const badge = out ? `<span class="badge-none">Немає</span>` : `<span class="badge-in">В наявності</span>`;
-
     if (currentPlace === 'all') {
       return `
-      <div class="card ${out ? 'out-of-stock' : ''}">
-        <div class="name">
-          <span>${icon(it)} ${it.name}</span>
-          ${badge}
-        </div>
+      <div class="card">
+        <div class="name"><span>${icon(it)} ${it.name}</span></div>
         <div class="stock-grid">
           <div class="stock-item">🍸 Бар <b>${describeShort(it, 'bar')}</b></div>
           <div class="stock-item">🏪 Склад 1 <b>${describeShort(it, 'wh1')}</b></div>
           <div class="stock-item">🏬 Склад 2 <b>${describeShort(it, 'wh2')}</b></div>
         </div>
-        <div class="meta">👤 ${it.updatedBy || '?'} · 🕐 ${it.updatedAt || '—'}</div>
         <div class="btns">
           <button class="move" onclick="openMove('${it.id}')">↔ Перемістити</button>
           <button class="del" onclick="delItem('${it.id}')">🗑</button>
@@ -265,16 +219,10 @@ function render() {
       </div>`;
     } 
     
-    const otherPlaces = ALL_PLACES.filter(p => p !== currentPlace && it[p]).map(p => `${PLACE_NAMES[p]}: ${describe(it, p)}`).join('<br>');
     return `
-    <div class="card ${out ? 'out-of-stock' : ''}">
-      <div class="name">
-        <span>${icon(it)} ${it.name}</span>
-        ${badge}
-      </div>
+    <div class="card">
+      <div class="name"><span>${icon(it)} ${it.name}</span></div>
       <div class="info">${PLACE_NAMES[currentPlace]}: ${describe(it, currentPlace)}</div>
-      ${otherPlaces ? `<div class="others">↔ Також є:<br>${otherPlaces}</div>` : ''}
-      <div class="meta">👤 ${it.updatedBy || '?'} · 🕐 ${it.updatedAt || '—'}</div>
       <div class="btns">
         <button class="sell" onclick="openSell('${it.id}')">− Продаж</button>
         <button class="add" onclick="addOne('${it.id}')">+ Додати</button>
@@ -399,29 +347,8 @@ window.openMove = function(id) {
     sel.value = ALL_PLACES.find(p => p !== currentPlace);
   }
   
-  const typeWrapper = document.getElementById('moveTypeWrapper');
-  if (it.type === 'drink') {
-    typeWrapper.style.display = 'block';
-    document.getElementById('move_type').value = 'bottles';
-    document.getElementById('move_qty').value = 1;
-  } else {
-    typeWrapper.style.display = 'none';
-    document.getElementById('move_qty').value = 1;
-  }
-  
+  document.getElementById('move_qty').value = 1;
   moveDlg.showModal();
-};
-
-window.updateMoveHint = function() {
-  const type = document.getElementById('move_type').value;
-  const input = document.getElementById('move_qty');
-  if (type === 'bottles') {
-    input.value = 1;
-    input.placeholder = "Кількість пляшок";
-  } else {
-    input.value = 50;
-    input.placeholder = "Кількість мл";
-  }
 };
 
 window.doMove = async function() {
@@ -443,21 +370,38 @@ window.doMove = async function() {
     if (sFrom.qty < qty) { alert('Мало! Є ' + sFrom.qty); return; }
     sFrom.qty -= qty; sTo.qty += qty;
   } else if (it.type === 'drink') {
-    const moveType = document.getElementById('move_type').value;
-    if (moveType === 'bottles') {
-      if (sFrom.full < qty) { alert(`Мало повних пляшок! Є тільки ${sFrom.full}`); return; }
-      sFrom.full -= qty;
-      sTo.full += qty;
-    } else {
-      let left = qty;
-      if (sFrom.open > 0) { const t = Math.min(sFrom.open, left); sFrom.open -= t; left -= t; sTo.open += t; }
-      while (left > 0 && sFrom.full > 0) { sFrom.full -= 1; const t = Math.min(sFrom.vol || 500, left); left -= t; sTo.open += t; }
-      if (left > 0) { alert('Недостатньо залишку!'); return; }
-    }
+    let left = qty;
+    if (sFrom.open > 0) { const t = Math.min(sFrom.open, left); sFrom.open -= t; left -= t; sTo.open += t; }
+    while (left > 0 && sFrom.full > 0) { sFrom.full -= 1; const t = Math.min(sFrom.vol || 500, left); left -= t; sTo.open += t; }
+    if (left > 0) { alert('Недостатньо залишку!'); return; }
   } else {
     let left = qty;
     if (sFrom.open > 0) { const t = Math.min(sFrom.open, left); sFrom.open -= t; left -= t; sTo.open += t; }
     while (left > 0 && sFrom.packs > 0) { sFrom.packs -= 1; const t = Math.min(sFrom.packWeight || 100, left); left -= t; sTo.open += t; }
   }
   
-  const upd = { 
+  const upd = { updatedAt: now(), updatedBy: userName };
+  upd[from] = sFrom; upd[to] = sTo;
+  await updateDoc(doc(db, 'items', it.id), upd);
+  moveDlg.close();
+};
+
+window.delItem = async function(id) {
+  if (!confirm('Видалити?')) return;
+  await deleteDoc(doc(db, 'items', id));
+};
+
+window.switchPlace = function(p) {
+  currentPlace = p;
+  ['all', 'bar', 'wh1', 'wh2'].forEach(x => {
+    const idName = x === 'all' ? 'tabAll' : 'tab' + x.charAt(0).toUpperCase() + x.slice(1);
+    const btn = document.getElementById(idName);
+    if (btn) btn.classList.toggle('active', x === p);
+  });
+  render();
+};
+
+if (!userName) nameDlg.showModal();
+</script>
+</body>
+</html>
