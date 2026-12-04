@@ -83,6 +83,17 @@
     <option value="snack">🍫 Снек (штуки)</option>
     <option value="tea">🍵 Чай (грами)</option>
   </select>
+  
+  <!-- НОВЕ: Вибір місця при створенні -->
+  <div class="place-info" style="padding: 0; background: none; margin-bottom: 5px;">
+    <label style="font-size:12px; color:#666; font-weight:bold;">Куди додати?</label>
+  </div>
+  <select id="f_place" style="margin-bottom: 10px;">
+    <option value="bar">🍸 Бар</option>
+    <option value="wh1">🏪 Склад 1</option>
+    <option value="wh2">🏬 Склад 2</option>
+  </select>
+
   <div id="drinkFields">
     <div class="row">
       <input id="f_full" type="number" placeholder="Повних пляшок" value="0">
@@ -100,7 +111,7 @@
     </div>
     <input id="f_tea_open" type="number" placeholder="Відкрита (г)" value="0">
   </div>
-  <div class="place-info" id="placeInfo"></div>
+  
   <div class="actions">
     <button class="cancel" onclick="addDlg.close()">Скасувати</button>
     <button class="ok" onclick="saveDrink()">Зберегти</button>
@@ -260,8 +271,11 @@ window.openAdd = function() {
   document.getElementById('f_full').value = 0; document.getElementById('f_open').value = 0;
   document.getElementById('f_qty').value = 0; document.getElementById('f_packs').value = 0;
   document.getElementById('f_tea_open').value = 0;
-  let target = currentPlace === 'all' ? 'bar' : currentPlace;
-  document.getElementById('placeInfo').textContent = 'Буде додано на: ' + PLACE_NAMES[target];
+  
+  // Автоматично вибираємо поточну вкладку у випадаючому списку
+  let defaultPlace = currentPlace === 'all' ? 'bar' : currentPlace;
+  document.getElementById('f_place').value = defaultPlace;
+  
   toggleFields();
   addDlg.showModal();
 };
@@ -276,8 +290,11 @@ window.saveDrink = async function() {
   const name = document.getElementById('f_name').value.trim();
   if (!name) return alert('Введи назву');
   const type = document.getElementById('f_type').value;
+  
+  // БЕРЕМО МІСЦЕ З ВИПАДАЮЧОГО СПИСКУ
+  const target = document.getElementById('f_place').value;
+  
   const item = { name, type, updatedAt: now(), updatedBy: userName };
-  let target = currentPlace === 'all' ? 'bar' : currentPlace;
 
   if (type === 'drink') item[target] = { full: +document.getElementById('f_full').value || 0, vol: +document.getElementById('f_vol').value || 500, open: +document.getElementById('f_open').value || 0 };
   else if (type === 'snack') item[target] = { qty: +document.getElementById('f_qty').value || 0, pack: 1 };
