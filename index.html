@@ -135,7 +135,6 @@
     <option value="wh2">🏬 Склад 2</option>
   </select>
   
-  <!-- Перемикач пляшок/мл -->
   <div id="moveTypeWrapper" style="display:none; margin-bottom: 10px;">
     <label style="font-size:13px;color:#666;font-weight:bold;display:block;margin-bottom:6px">Що переміщуємо?</label>
     <select id="move_type" onchange="updateMoveHint()">
@@ -468,4 +467,4 @@ window.switchPlace = function(p) {
   ['all', 'bar', 'wh1', 'wh2'].forEach(x => {
     const idName = x === 'all' ? 'tabAll' : 'tab' + x.charAt(0).toUpperCase() + x.slice(1);
     const btn = document.getElementById(idName);
-    if (btn) btn
+    if (btn) btn.classList.toggle('active', x =
