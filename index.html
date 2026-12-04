@@ -134,7 +134,17 @@
     <option value="wh1">🏪 Склад 1</option>
     <option value="wh2">🏬 Склад 2</option>
   </select>
-  <label style="font-size:13px;color:#666;font-weight:bold;display:block;margin-bottom:6px">Кількість (мл або шт)?</label>
+  
+  <!-- Перемикач пляшок/мл -->
+  <div id="moveTypeWrapper" style="display:none; margin-bottom: 10px;">
+    <label style="font-size:13px;color:#666;font-weight:bold;display:block;margin-bottom:6px">Що переміщуємо?</label>
+    <select id="move_type" onchange="updateMoveHint()">
+      <option value="bottles">🍾 Пляшками (цілі)</option>
+      <option value="ml">🥃 Мілілітрами (відкрита)</option>
+    </select>
+  </div>
+
+  <label style="font-size:13px;color:#666;font-weight:bold;display:block;margin-bottom:6px">Кількість?</label>
   <input id="move_qty" type="number" value="1">
   <div class="actions">
     <button class="cancel" onclick="moveDlg.close()">Скасувати</button>
@@ -152,7 +162,7 @@
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-import { getFirestore, collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc, addDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+import { getFirestore, collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCzllpbFdtcWHhItKFw_sFXEBgIkPS9CO8",
@@ -289,11 +299,9 @@ window.saveDrink = async function() {
   const type = document.getElementById('f_type').value;
   const target = document.getElementById('f_place').value;
   
-  // ШУКАЄМО, ЧИ ВЖЕ Є ТАКИЙ ТОВАР (ігноруючи регістр літер)
   const existingItem = items.find(it => it.name.toLowerCase() === name.toLowerCase() && it.type === type);
 
   if (existingItem) {
-    // ЯКЩО Є - ОНОВЛЮЄМО
     const s = existingItem[target] ? { ...existingItem[target] } : emptyState(type);
     const upd = { updatedAt: now(), updatedBy: userName };
 
@@ -312,7 +320,6 @@ window.saveDrink = async function() {
     upd[target] = s;
     await updateDoc(doc(db, 'items', existingItem.id), upd);
   } else {
-    // ЯКЩО НЕМАЄ - СТВОРЮЄМО НОВИЙ
     const item = { name, type, updatedAt: now(), updatedBy: userName };
     if (type === 'drink') item[target] = { full: +document.getElementById('f_full').value || 0, vol: +document.getElementById('f_vol').value || 500, open: +document.getElementById('f_open').value || 0 };
     else if (type === 'snack') item[target] = { qty: +document.getElementById('f_qty').value || 0, pack: 1 };
@@ -384,8 +391,29 @@ window.openMove = function(id) {
     sel.value = ALL_PLACES.find(p => p !== currentPlace);
   }
   
-  document.getElementById('move_qty').value = 1;
+  const typeWrapper = document.getElementById('moveTypeWrapper');
+  if (it.type === 'drink') {
+    typeWrapper.style.display = 'block';
+    document.getElementById('move_type').value = 'bottles';
+    document.getElementById('move_qty').value = 1;
+  } else {
+    typeWrapper.style.display = 'none';
+    document.getElementById('move_qty').value = 1;
+  }
+  
   moveDlg.showModal();
+};
+
+window.updateMoveHint = function() {
+  const type = document.getElementById('move_type').value;
+  const input = document.getElementById('move_qty');
+  if (type === 'bottles') {
+    input.value = 1;
+    input.placeholder = "Кількість пляшок";
+  } else {
+    input.value = 50;
+    input.placeholder = "Кількість мл";
+  }
 };
 
 window.doMove = async function() {
@@ -407,10 +435,17 @@ window.doMove = async function() {
     if (sFrom.qty < qty) { alert('Мало! Є ' + sFrom.qty); return; }
     sFrom.qty -= qty; sTo.qty += qty;
   } else if (it.type === 'drink') {
-    let left = qty;
-    if (sFrom.open > 0) { const t = Math.min(sFrom.open, left); sFrom.open -= t; left -= t; sTo.open += t; }
-    while (left > 0 && sFrom.full > 0) { sFrom.full -= 1; const t = Math.min(sFrom.vol || 500, left); left -= t; sTo.open += t; }
-    if (left > 0) { alert('Недостатньо залишку!'); return; }
+    const moveType = document.getElementById('move_type').value;
+    if (moveType === 'bottles') {
+      if (sFrom.full < qty) { alert(`Мало повних пляшок! Є тільки ${sFrom.full}`); return; }
+      sFrom.full -= qty;
+      sTo.full += qty;
+    } else {
+      let left = qty;
+      if (sFrom.open > 0) { const t = Math.min(sFrom.open, left); sFrom.open -= t; left -= t; sTo.open += t; }
+      while (left > 0 && sFrom.full > 0) { sFrom.full -= 1; const t = Math.min(sFrom.vol || 500, left); left -= t; sTo.open += t; }
+      if (left > 0) { alert('Недостатньо залишку!'); return; }
+    }
   } else {
     let left = qty;
     if (sFrom.open > 0) { const t = Math.min(sFrom.open, left); sFrom.open -= t; left -= t; sTo.open += t; }
@@ -433,12 +468,4 @@ window.switchPlace = function(p) {
   ['all', 'bar', 'wh1', 'wh2'].forEach(x => {
     const idName = x === 'all' ? 'tabAll' : 'tab' + x.charAt(0).toUpperCase() + x.slice(1);
     const btn = document.getElementById(idName);
-    if (btn) btn.classList.toggle('active', x === p);
-  });
-  render();
-};
-
-if (!userName) nameDlg.showModal();
-</script>
-</body>
-</html>
+    if (btn) btn
